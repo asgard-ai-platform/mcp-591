@@ -110,6 +110,9 @@ class Client591:
         pattern_ids: list[int] | None = None,
         price_str: str | None = None,
         keywords: str | None = None,
+        other: list[str] | None = None,
+        sort: str | None = None,
+        floor: str | None = None,
     ) -> dict:
         """Search for rental listings.
 
@@ -119,9 +122,15 @@ class Client591:
             first_row: Pagination offset.
             kind: Room type. e.g. 1=整層住家, 2=獨立套房, 3=分租套房, 4=雅房 (see RENT_KINDS)
             shape_ids: Building shape. e.g. [2] = 電梯大樓 (see SHAPES in constants)
-            pattern_ids: Room count. e.g. [3] = 3房 (see PATTERNS in constants)
+            pattern_ids: Room counts -> sent as BFF "multiRoom" param (comma
+                joined). e.g. [2, 3, 4] -> "2,3,4" searches 2/3/4-room at once
+                (see PATTERNS).
             price_str: Monthly rent range in TWD. e.g. "10000_20000"
             keywords: Free-text search within listing titles/descriptions.
+            other: Feature filters, e.g. ["naturalization", "lift"].
+            sort: Sort key like "money_asc"/"money_desc" -> BFF order/orderType.
+            floor: Floor range -> BFF "multiFloor". e.g. "1_1" (1F), "2_6",
+                "6_12", "13_" (>=13F). Single value only (no multi-select).
         """
         params: dict = {
             "regionid": region_id,
@@ -134,11 +143,27 @@ class Client591:
         if shape_ids is not None:
             params["shape"] = ",".join(str(i) for i in shape_ids)
         if pattern_ids is not None:
-            params["pattern"] = ",".join(str(i) for i in pattern_ids)
+            # BFF rent API 多選格局用 "multiRoom"（逗號分隔），非 "pattern"/"room"。
+            # 依真實前端請求佐證：multiRoom=2,3,4 可同時搜 2/3/4 房。
+            params["multiRoom"] = ",".join(str(i) for i in pattern_ids)
         if price_str is not None:
             params["rentprice"] = price_str
         if keywords is not None:
             params["keywords"] = keywords
+        if other is not None:
+            params["other"] = ",".join(other)
+        if sort is not None:
+            # BFF rent API 用 order + orderType 排序（非 "sort"）。
+            # 接受 "money_asc" / "money_desc" 形式，拆成兩個參數。
+            if "_" in sort:
+                order_field, order_dir = sort.rsplit("_", 1)
+                params["order"] = order_field
+                params["orderType"] = order_dir
+            else:
+                params["order"] = sort
+        if floor is not None:
+            # BFF rent API 使用 "multiFloor" 作為樓層參數（非 "floor"）。
+            params["multiFloor"] = floor
 
         resp = self._session.get(self._RENT_URL, params=params)
         resp.raise_for_status()
