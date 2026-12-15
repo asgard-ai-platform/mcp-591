@@ -97,7 +97,7 @@ claude mcp add --transport stdio 591 -- uvx mcp-591
 
 ---
 
-## Tool 列表（共 4 個）
+## 工具（4）
 
 ### `search_sale` — 搜尋售屋列表
 
