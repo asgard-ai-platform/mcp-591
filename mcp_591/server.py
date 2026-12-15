@@ -188,18 +188,44 @@ def search_rent(
     pattern: str | None = None,
     price_str: str | None = None,
     keywords: str | None = None,
+    naturalization: bool = False,
+    non_social_housing: bool = False,
+    lift: bool = False,
+    near_subway: bool = False,
+    pet: bool = False,
+    cook: bool = False,
+    cartplace: bool = False,
+    balcony: bool = False,
+    tax_deductible: bool = False,
+    rental_subsidy: bool = False,
+    no_service_fee: bool = False,
+    sort: str | None = None,
+    floor: str | None = None,
     first_row: int = 0,
 ) -> dict:
     """搜尋 591 租屋列表。
 
     Args:
         region: 縣市名稱，例如「桃園市」
-        section: 區域名稱，例如「中壢區」，不填則搜尋整個縣市
+        section: 區域名稱，支援逗號分隔多區，例如「中和區,永和區」
         kind: 物件類型，可選：整層住家/獨立套房/分租套房/雅房/車位
         shape: 建物型態，例如「電梯大樓」，可選：公寓/電梯大樓/透天厝/別墅
-        pattern: 格局，例如「3房」，可選：1房/2房/3房/4房/5房以上
+        pattern: 格局，支援逗號分隔多選，例如「2房,3房」，可選：1房/2房/3房/4房/5房以上
         price_str: 月租金區間（元），例如「10000_20000」
         keywords: 關鍵字搜尋，例如「捷運」「學區」
+        naturalization: 可入籍
+        non_social_housing: 非社會住宅
+        lift: 有電梯
+        near_subway: 近捷運
+        pet: 可養寵物
+        cook: 可開伙
+        cartplace: 有車位
+        balcony: 有陽台
+        tax_deductible: 可報稅
+        rental_subsidy: 租金補貼
+        no_service_fee: 免服務費
+        sort: 排序，例如「money_asc」價格由低到高
+        floor: 樓層，例如「1_1」1樓、「2_6」2-6層、「6_12」6-12層、「13_」12層以上
         first_row: 分頁 offset
     """
     region_id = _resolve(REGIONS, region, "縣市")
@@ -207,9 +233,10 @@ def search_rent(
         raise ValueError("縣市不可為空")
 
     if section:
+        section_names = [s.strip() for s in section.split(",")]
         section_ids = [
             sid for sid, (sname, rid) in SECTIONS.items()
-            if sname == section and rid == region_id
+            if sname in section_names and rid == region_id
         ]
         if not section_ids:
             available = list(SECTIONS_BY_REGION[region_id].values())
@@ -219,7 +246,34 @@ def search_rent(
 
     kind_id = _resolve(RENT_KINDS, kind, "物件類型") if kind else None
     shape_ids = [_resolve(SHAPES, shape, "建物型態")] if shape else None
-    pattern_ids = [_resolve(PATTERNS, pattern, "格局")] if pattern else None
+    if pattern:
+        pattern_ids = [_resolve(PATTERNS, p.strip(), "格局") for p in pattern.split(",")]
+    else:
+        pattern_ids = None
+
+    other = []
+    if naturalization:
+        other.append("naturalization")
+    if non_social_housing:
+        other.append("non-social-housing")
+    if lift:
+        other.append("lift")
+    if near_subway:
+        other.append("near_subway")
+    if pet:
+        other.append("pet")
+    if cook:
+        other.append("cook")
+    if cartplace:
+        other.append("cartplace")
+    if balcony:
+        other.append("balcony_1")
+    if tax_deductible:
+        other.append("tax-deductible")
+    if rental_subsidy:
+        other.append("rental-subsidy")
+    if no_service_fee:
+        other.append("no-service-fee")
 
     result = _client.search_rent(
         region_id=region_id,
@@ -229,6 +283,9 @@ def search_rent(
         pattern_ids=pattern_ids,
         price_str=price_str,
         keywords=keywords,
+        other=other or None,
+        sort=sort,
+        floor=floor,
         first_row=first_row,
     )
 
